@@ -45,13 +45,20 @@ jobs:
         with:
           persist-credentials: false
 
+      # Bazel's auto-detected C++ toolchain lives in the cached ~/.cache/bazel
+      # and records the host compiler's paths. Key the cache on the runner's OS
+      # and GCC version so a cache built on one runner image is never restored
+      # onto another (e.g. when `ubuntu-latest` moves to a new Ubuntu release).
+      - name: Fingerprint host toolchain
+        run: echo "HOST_TOOLCHAIN=$(. /etc/os-release && echo "${ID}-${VERSION_ID}")-gcc$(gcc -dumpversion)" >> "$GITHUB_ENV"
+
       - name: Mount bazel cache
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: ~/.cache/bazel
-          key: bazel-${{ matrix.bazel_version }}-${{ hashFiles('**/*.bazel*', '**/*.bzl') }}
+          key: bazel-${{ env.HOST_TOOLCHAIN }}-${{ matrix.bazel_version }}-${{ hashFiles('**/*.bazel*', '**/*.bzl') }}
           restore-keys: |
-            bazel-${{ matrix.bazel_version }}-
+            bazel-${{ env.HOST_TOOLCHAIN }}-${{ matrix.bazel_version }}-
 
       - name: Save start time
         run: echo "START_TIME=$(date +%s)" >> "$GITHUB_ENV"
@@ -80,4 +87,4 @@ jobs:
         if: always() && (github.ref_name == 'main' || env.duration > 300)
         with:
           path: "~/.cache/bazel"
-          key: bazel-${{ matrix.bazel_version }}-${{ hashFiles('**/*.bazel*', '**/*.bzl') }}-${{ github.run_id }}
+          key: bazel-${{ env.HOST_TOOLCHAIN }}-${{ matrix.bazel_version }}-${{ hashFiles('**/*.bazel*', '**/*.bzl') }}-${{ github.run_id }}
